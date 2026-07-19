@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game.h"
+#include "PathTracer.h"
 #include "RasterRenderer.h"
 #include "Shader.h"
 
@@ -26,6 +27,7 @@ private:
     void keyboard(unsigned char key, bool pressed);
     void specialKey(int key, bool pressed);
     void menu(int command);
+    void togglePhotoMode();
     void updateWindowTitle();
 
     static void displayCallback();
@@ -40,11 +42,14 @@ private:
 
     Game game_;
     RasterRenderer rasterRenderer_;
+    PathTracer pathTracer_;
     ShaderProgram computeBaselineProgram_;
     int windowWidth_ = 1280;
     int windowHeight_ = 720;
     bool initialized_ = false;
     bool debugEnabled_ = true;
+    bool photoMode_ = false;
+    bool resumeAfterPhoto_ = true;
     double accumulator_ = 0.0;
     double fpsTimer_ = 0.0;
     int framesSinceTitle_ = 0;

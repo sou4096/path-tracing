@@ -71,6 +71,7 @@
     <ClCompile Include="src\Application.cpp" />
     <ClCompile Include="src\BulletManager.cpp" />
     <ClCompile Include="src\Game.cpp" />
+    <ClCompile Include="src\PathTracer.cpp" />
     <ClCompile Include="src\RasterRenderer.cpp" />
     <ClCompile Include="src\Shader.cpp" />
     <ClCompile Include="src\Texture.cpp" />
@@ -80,6 +81,7 @@
     <ClInclude Include="src\BulletManager.h" />
     <ClInclude Include="src\Game.h" />
     <ClInclude Include="src\LinearMath.h" />
+    <ClInclude Include="src\PathTracer.h" />
     <ClInclude Include="src\RasterRenderer.h" />
     <ClInclude Include="src\Shader.h" />
     <ClInclude Include="src\Texture.h" />
@@ -92,6 +94,7 @@
     <None Include="shaders\game.frag" />
     <None Include="shaders\bullet.vert" />
     <None Include="shaders\bullet.frag" />
+    <None Include="shaders\pathtrace.comp" />
     <None Include="vcpkg.json" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

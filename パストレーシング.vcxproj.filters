@@ -10,6 +10,7 @@
     <ClCompile Include="src\Application.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\BulletManager.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\Game.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\PathTracer.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\RasterRenderer.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\Shader.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\Texture.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -19,6 +20,7 @@
     <ClInclude Include="src\BulletManager.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="src\Game.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="src\LinearMath.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\PathTracer.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="src\RasterRenderer.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="src\Shader.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="src\Texture.h"><Filter>Header Files</Filter></ClInclude>
@@ -31,6 +33,7 @@
     <None Include="shaders\game.frag"><Filter>Shaders</Filter></None>
     <None Include="shaders\bullet.vert"><Filter>Shaders</Filter></None>
     <None Include="shaders\bullet.frag"><Filter>Shaders</Filter></None>
+    <None Include="shaders\pathtrace.comp"><Filter>Shaders</Filter></None>
     <None Include="vcpkg.json" />
   </ItemGroup>
 </Project>

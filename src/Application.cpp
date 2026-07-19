@@ -48,6 +48,9 @@ int Application::run(int argc, char** argv) {
         if (std::string(argv[i]) == "--smoke-test") {
             for (int frame = 0; frame < 120; ++frame) game_.update(static_cast<float>(kFixedStep));
             render();
+            togglePhotoMode();
+            render();
+            render();
             const GLenum error = glGetError();
             if (error != GL_NO_ERROR) {
                 std::cerr << "[OpenGL] Smoke render failed with error 0x" << std::hex << error << std::dec << '\n';
@@ -55,7 +58,8 @@ int Application::run(int argc, char** argv) {
                 return EXIT_FAILURE;
             }
             std::cout << "Smoke test completed: bullets=" << game_.bulletManager().activeCount()
-                      << ", score=" << static_cast<int>(game_.score()) << ".\n";
+                      << ", score=" << static_cast<int>(game_.score())
+                      << ", path samples=" << pathTracer_.sampleCount() << ".\n";
             shutdown();
             return EXIT_SUCCESS;
         }
@@ -142,7 +146,7 @@ bool Application::validateComputeBaseline() {
 }
 
 bool Application::initializeSystems() {
-    return validateComputeBaseline() && rasterRenderer_.initialize();
+    return validateComputeBaseline() && rasterRenderer_.initialize() && pathTracer_.initialize();
 }
 
 void Application::createMenu() {
@@ -159,12 +163,14 @@ void Application::createMenu() {
 void Application::shutdown() {
     if (!initialized_ && !glGetString(GL_VERSION)) return;
     rasterRenderer_.shutdown();
+    pathTracer_.shutdown();
     computeBaselineProgram_.reset();
     initialized_ = false;
 }
 
 void Application::render() {
-    rasterRenderer_.render(game_, windowWidth_, windowHeight_);
+    if (photoMode_) pathTracer_.render(windowWidth_, windowHeight_);
+    else rasterRenderer_.render(game_, windowWidth_, windowHeight_);
     glutSwapBuffers();
     ++framesSinceTitle_;
 }
@@ -178,7 +184,7 @@ void Application::idle() {
 
     int updates = 0;
     while (accumulator_ >= kFixedStep && updates < kMaxUpdatesPerFrame) {
-        game_.update(static_cast<float>(kFixedStep));
+        if (!photoMode_) game_.update(static_cast<float>(kFixedStep));
         accumulator_ -= kFixedStep;
         ++updates;
     }
@@ -199,10 +205,12 @@ void Application::resize(int width, int height) {
 }
 
 void Application::keyboard(unsigned char key, bool pressed) {
+    if (photoMode_ && pressed && pathTracer_.moveCamera(key)) return;
     game_.setKey(key, pressed);
     game_.setPrecisionMode((glutGetModifiers() & GLUT_ACTIVE_SHIFT) != 0);
     if (!pressed) return;
     if (key == 27) game_.togglePause();
+    if (key == ' ') togglePhotoMode();
     if ((key == 'r' || key == 'R') && game_.state() == Game::State::GameOver) game_.restart();
 }
 
@@ -216,11 +224,26 @@ void Application::menu(int command) {
     case 1: game_.setPaused(false); break;
     case 2: game_.restart(); break;
     case 3: game_.setPaused(true); break;
-    case 4: std::cout << "Photo mode will be enabled in phase 4.\n"; break;
+    case 4: togglePhotoMode(); break;
     case 5: debugEnabled_ = !debugEnabled_; updateWindowTitle(); break;
     case 9: glutLeaveMainLoop(); break;
     default: break;
     }
+}
+
+void Application::togglePhotoMode() {
+    if (!photoMode_) {
+        resumeAfterPhoto_ = game_.state() == Game::State::Playing;
+        game_.setPaused(true);
+        pathTracer_.captureScene(game_);
+        photoMode_ = true;
+        std::cout << "[Photo] Entered path-traced photo mode. Camera: I/J/K/L/U/O, C resets.\n";
+    } else {
+        photoMode_ = false;
+        if (resumeAfterPhoto_) game_.setPaused(false);
+        std::cout << "[Photo] Returned to rasterized game mode.\n";
+    }
+    accumulator_ = 0.0;
 }
 
 void Application::updateWindowTitle() {
@@ -229,13 +252,14 @@ void Application::updateWindowTitle() {
         return;
     }
     std::ostringstream title;
-    title << "Luminous Loop | " << stateName(game_.state())
+    title << "Luminous Loop | " << (photoMode_ ? "PHOTO / PATH TRACE" : stateName(game_.state()))
           << " | HP " << game_.player().hp << "/3"
           << " | Score " << static_cast<int>(game_.score())
           << " | Loop " << game_.loopCount()
           << " | Speed x" << std::fixed << std::setprecision(2) << game_.bulletSpeedMultiplier()
           << " | Bullets " << game_.bulletManager().activeCount()
           << " (enhanced " << game_.bulletManager().enhancedCount() << ")"
+          << (photoMode_ ? (" | Samples " + std::to_string(pathTracer_.sampleCount())) : "")
           << " | " << static_cast<int>(fps_) << " FPS";
     glutSetWindowTitle(title.str().c_str());
 }

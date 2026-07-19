@@ -1,0 +1,215 @@
+#version 430 core
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform sampler2D uPrevious;
+layout(rgba32f, binding = 0) uniform writeonly image2D uOutput;
+
+struct Sphere {
+    vec4 positionRadius;
+    vec4 colorIntensity;
+};
+
+layout(std430, binding = 1) readonly buffer SphereBuffer {
+    Sphere spheres[];
+};
+
+uniform uint uSampleIndex;
+uniform int uSphereCount;
+uniform int uEnhancedLightCount;
+uniform vec3 uPlayerPosition;
+uniform float uPlayerRadius;
+uniform vec3 uCameraPosition;
+uniform vec3 uCameraTarget;
+
+const float PI = 3.14159265358979323846;
+const float INF = 1.0e30;
+const float EPSILON = 0.0015;
+const int MAX_BOUNCES = 4;
+
+struct Ray { vec3 origin; vec3 direction; };
+struct Hit {
+    float t;
+    vec3 position;
+    vec3 normal;
+    vec3 albedo;
+    vec3 emission;
+    float metallic;
+};
+
+uint hashUint(uint value) {
+    value ^= value >> 16;
+    value *= 0x7feb352du;
+    value ^= value >> 15;
+    value *= 0x846ca68bu;
+    value ^= value >> 16;
+    return value;
+}
+
+float randomFloat(inout uint state) {
+    state = hashUint(state + 0x9e3779b9u);
+    return float(state) * (1.0 / 4294967296.0);
+}
+
+void setHit(inout Hit hit, float t, Ray ray, vec3 normal, vec3 albedo, vec3 emission, float metallic) {
+    if (t <= EPSILON || t >= hit.t) return;
+    hit.t = t;
+    hit.position = ray.origin + ray.direction * t;
+    hit.normal = dot(normal, ray.direction) < 0.0 ? normal : -normal;
+    hit.albedo = albedo;
+    hit.emission = emission;
+    hit.metallic = metallic;
+}
+
+void intersectSphere(Ray ray, vec3 center, float radius, vec3 albedo, vec3 emission, float metallic, inout Hit hit) {
+    vec3 offset = ray.origin - center;
+    float halfB = dot(offset, ray.direction);
+    float c = dot(offset, offset) - radius * radius;
+    float discriminant = halfB * halfB - c;
+    if (discriminant < 0.0) return;
+    float root = sqrt(discriminant);
+    float t = -halfB - root;
+    if (t <= EPSILON) t = -halfB + root;
+    vec3 point = ray.origin + ray.direction * t;
+    setHit(hit, t, ray, normalize(point - center), albedo, emission, metallic);
+}
+
+Hit traceScene(Ray ray) {
+    Hit hit;
+    hit.t = INF;
+    hit.position = vec3(0.0);
+    hit.normal = vec3(0.0, 1.0, 0.0);
+    hit.albedo = vec3(0.0);
+    hit.emission = vec3(0.0);
+    hit.metallic = 0.0;
+
+    float floorT = -ray.origin.y / ray.direction.y;
+    vec3 floorPoint = ray.origin + ray.direction * floorT;
+    if (abs(ray.direction.y) > 1.0e-5 && abs(floorPoint.x) <= 5.0 && floorPoint.z >= -6.0 && floorPoint.z <= 24.0) {
+        float grid = step(0.90, fract(abs(floorPoint.x) * 2.0)) + step(0.92, fract(floorPoint.z));
+        vec3 floorColor = mix(vec3(0.012, 0.025, 0.055), vec3(0.025, 0.22, 0.30), clamp(grid, 0.0, 1.0));
+        setHit(hit, floorT, ray, vec3(0.0, 1.0, 0.0), floorColor, vec3(0.0), 0.18);
+    }
+
+    for (int side = -1; side <= 1; side += 2) {
+        float wallX = float(side) * 5.0;
+        float wallT = (wallX - ray.origin.x) / ray.direction.x;
+        vec3 point = ray.origin + ray.direction * wallT;
+        if (abs(ray.direction.x) > 1.0e-5 && point.y >= 0.0 && point.y <= 4.0 && point.z >= -6.0 && point.z <= 24.0) {
+            float panel = step(0.88, fract(point.z * 0.35 + point.y * 0.2));
+            vec3 base = mix(vec3(0.018, 0.012, 0.055), vec3(0.11, 0.025, 0.20), panel);
+            setHit(hit, wallT, ray, vec3(-float(side), 0.0, 0.0), base, vec3(0.0), 0.35);
+        }
+    }
+
+    float backT = (24.0 - ray.origin.z) / ray.direction.z;
+    vec3 backPoint = ray.origin + ray.direction * backT;
+    if (abs(ray.direction.z) > 1.0e-5 && abs(backPoint.x) <= 5.0 && backPoint.y >= 0.0 && backPoint.y <= 5.0) {
+        setHit(hit, backT, ray, vec3(0.0, 0.0, -1.0), vec3(0.035, 0.015, 0.09), vec3(0.0), 0.25);
+    }
+
+    for (int i = 0; i < uSphereCount; ++i) {
+        Sphere sphere = spheres[i];
+        vec3 emission = sphere.colorIntensity.rgb * sphere.colorIntensity.a;
+        vec3 albedo = mix(vec3(0.35), sphere.colorIntensity.rgb, 0.35);
+        intersectSphere(ray, sphere.positionRadius.xyz, sphere.positionRadius.w, albedo, emission, 0.12, hit);
+    }
+    intersectSphere(ray, uPlayerPosition, uPlayerRadius, vec3(0.20, 0.82, 0.95), vec3(0.2, 1.8, 2.4), 0.72, hit);
+    return hit;
+}
+
+bool occluded(vec3 origin, vec3 direction, float maximumDistance) {
+    Hit blocker = traceScene(Ray(origin, direction));
+    return blocker.t < maximumDistance - EPSILON * 4.0;
+}
+
+vec3 cosineHemisphere(vec3 normal, inout uint state) {
+    float r1 = randomFloat(state);
+    float r2 = randomFloat(state);
+    float phi = 2.0 * PI * r1;
+    float radius = sqrt(r2);
+    vec3 tangent = normalize(abs(normal.y) < 0.95 ? cross(normal, vec3(0.0, 1.0, 0.0)) : cross(normal, vec3(1.0, 0.0, 0.0)));
+    vec3 bitangent = cross(normal, tangent);
+    return normalize(tangent * (cos(phi) * radius) + bitangent * (sin(phi) * radius) + normal * sqrt(1.0 - r2));
+}
+
+vec3 directLighting(Hit hit, inout uint state) {
+    vec3 result = vec3(0.0);
+
+    vec3 panelPoint = vec3(mix(-3.5, 3.5, randomFloat(state)), 4.8, mix(1.0, 16.0, randomFloat(state)));
+    vec3 toPanel = panelPoint - hit.position;
+    float panelDistance2 = dot(toPanel, toPanel);
+    float panelDistance = sqrt(panelDistance2);
+    vec3 panelDirection = toPanel / panelDistance;
+    float panelCosine = max(dot(hit.normal, panelDirection), 0.0);
+    if (panelCosine > 0.0 && !occluded(hit.position + hit.normal * EPSILON, panelDirection, panelDistance)) {
+        result += vec3(0.55, 0.75, 1.0) * 4.0 * panelCosine * 30.0 / max(panelDistance2, 0.1);
+    }
+
+    if (uEnhancedLightCount > 0) {
+        int lightIndex = min(int(randomFloat(state) * float(uEnhancedLightCount)), uEnhancedLightCount - 1);
+        Sphere lightSphere = spheres[lightIndex];
+        vec3 toLight = lightSphere.positionRadius.xyz - hit.position;
+        float distance2 = dot(toLight, toLight);
+        float distance = sqrt(distance2);
+        vec3 direction = toLight / distance;
+        float cosine = max(dot(hit.normal, direction), 0.0);
+        if (cosine > 0.0 && !occluded(hit.position + hit.normal * EPSILON, direction, distance - lightSphere.positionRadius.w)) {
+            float area = 4.0 * PI * lightSphere.positionRadius.w * lightSphere.positionRadius.w;
+            result += lightSphere.colorIntensity.rgb * lightSphere.colorIntensity.a * cosine * area / max(distance2, 0.05);
+        }
+    }
+    return result;
+}
+
+vec3 tracePath(Ray ray, inout uint state) {
+    vec3 radiance = vec3(0.0);
+    vec3 throughput = vec3(1.0);
+    for (int bounce = 0; bounce < MAX_BOUNCES; ++bounce) {
+        Hit hit = traceScene(ray);
+        if (hit.t == INF) {
+            float horizon = 0.5 * (ray.direction.y + 1.0);
+            radiance += throughput * mix(vec3(0.002, 0.003, 0.012), vec3(0.025, 0.015, 0.08), horizon);
+            break;
+        }
+
+        radiance += throughput * hit.emission;
+        radiance += throughput * hit.albedo * directLighting(hit, state) / PI;
+
+        vec3 diffuseDirection = cosineHemisphere(hit.normal, state);
+        vec3 reflectedDirection = reflect(ray.direction, hit.normal);
+        float metalChoice = hit.metallic * (0.65 + 0.25 * randomFloat(state));
+        vec3 nextDirection = normalize(mix(diffuseDirection, reflectedDirection, metalChoice));
+        throughput *= mix(hit.albedo, mix(vec3(0.65), hit.albedo, 0.6), hit.metallic);
+        ray = Ray(hit.position + hit.normal * EPSILON, nextDirection);
+        if (bounce >= 2) {
+            float survival = clamp(max(throughput.r, max(throughput.g, throughput.b)), 0.15, 0.92);
+            if (randomFloat(state) > survival) break;
+            throughput /= survival;
+        }
+    }
+    return radiance;
+}
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 imageSizePixels = imageSize(uOutput);
+    if (any(greaterThanEqual(pixel, imageSizePixels))) return;
+
+    uint state = hashUint(uint(pixel.x) + uint(pixel.y) * uint(imageSizePixels.x) + uSampleIndex * 9781u + 1u);
+    vec2 jitter = vec2(randomFloat(state), randomFloat(state));
+    vec2 uv = (vec2(pixel) + jitter) / vec2(imageSizePixels);
+    vec2 screen = uv * 2.0 - 1.0;
+    screen.x *= float(imageSizePixels.x) / float(imageSizePixels.y);
+
+    vec3 forward = normalize(uCameraTarget - uCameraPosition);
+    vec3 right = normalize(cross(forward, vec3(0.0, 1.0, 0.0)));
+    vec3 up = cross(right, forward);
+    float focalScale = tan(radians(55.0) * 0.5);
+    vec3 direction = normalize(forward + right * screen.x * focalScale + up * screen.y * focalScale);
+    vec3 sampleColor = tracePath(Ray(uCameraPosition, direction), state);
+
+    vec3 previous = texelFetch(uPrevious, pixel, 0).rgb;
+    float weight = 1.0 / float(uSampleIndex + 1u);
+    vec3 accumulated = mix(previous, sampleColor, weight);
+    imageStore(uOutput, pixel, vec4(accumulated, 1.0));
+}

@@ -69,16 +69,29 @@
   <ItemGroup>
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\Application.cpp" />
+    <ClCompile Include="src\BulletManager.cpp" />
+    <ClCompile Include="src\Game.cpp" />
+    <ClCompile Include="src\RasterRenderer.cpp" />
     <ClCompile Include="src\Shader.cpp" />
+    <ClCompile Include="src\Texture.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Application.h" />
+    <ClInclude Include="src\BulletManager.h" />
+    <ClInclude Include="src\Game.h" />
+    <ClInclude Include="src\LinearMath.h" />
+    <ClInclude Include="src\RasterRenderer.h" />
     <ClInclude Include="src\Shader.h" />
+    <ClInclude Include="src\Texture.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="shaders\solid.comp" />
     <None Include="shaders\fullscreen.vert" />
     <None Include="shaders\display.frag" />
+    <None Include="shaders\game.vert" />
+    <None Include="shaders\game.frag" />
+    <None Include="shaders\bullet.vert" />
+    <None Include="shaders\bullet.frag" />
     <None Include="vcpkg.json" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

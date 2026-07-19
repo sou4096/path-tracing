@@ -8,16 +8,29 @@
   <ItemGroup>
     <ClCompile Include="src\main.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\Application.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\BulletManager.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\Game.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\RasterRenderer.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\Shader.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\Texture.cpp"><Filter>Source Files</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Application.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\BulletManager.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\Game.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\LinearMath.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\RasterRenderer.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="src\Shader.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\Texture.h"><Filter>Header Files</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="shaders\solid.comp"><Filter>Shaders</Filter></None>
     <None Include="shaders\fullscreen.vert"><Filter>Shaders</Filter></None>
     <None Include="shaders\display.frag"><Filter>Shaders</Filter></None>
+    <None Include="shaders\game.vert"><Filter>Shaders</Filter></None>
+    <None Include="shaders\game.frag"><Filter>Shaders</Filter></None>
+    <None Include="shaders\bullet.vert"><Filter>Shaders</Filter></None>
+    <None Include="shaders\bullet.frag"><Filter>Shaders</Filter></None>
     <None Include="vcpkg.json" />
   </ItemGroup>
 </Project>

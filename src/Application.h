@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Game.h"
+#include "RasterRenderer.h"
 #include "Shader.h"
 
 #include <GL/freeglut.h>
@@ -12,27 +14,40 @@ public:
     int run(int argc, char** argv);
 
 private:
-    static constexpr int kRenderWidth = 640;
-    static constexpr int kRenderHeight = 360;
-
     bool initializeOpenGL(int argc, char** argv);
     bool validateCapabilities() const;
-    bool initializeComputeBaseline();
+    bool validateComputeBaseline();
+    bool initializeSystems();
+    void createMenu();
     void shutdown();
     void render();
+    void idle();
     void resize(int width, int height);
-    void keyboard(unsigned char key, int x, int y);
+    void keyboard(unsigned char key, bool pressed);
+    void specialKey(int key, bool pressed);
+    void menu(int command);
+    void updateWindowTitle();
 
     static void displayCallback();
+    static void idleCallback();
     static void reshapeCallback(int width, int height);
-    static void keyboardCallback(unsigned char key, int x, int y);
+    static void keyboardDownCallback(unsigned char key, int x, int y);
+    static void keyboardUpCallback(unsigned char key, int x, int y);
+    static void specialDownCallback(int key, int x, int y);
+    static void specialUpCallback(int key, int x, int y);
+    static void menuCallback(int command);
     static void closeCallback();
 
-    ShaderProgram computeProgram_;
-    ShaderProgram displayProgram_;
-    GLuint outputTexture_ = 0;
-    GLuint fullscreenVao_ = 0;
+    Game game_;
+    RasterRenderer rasterRenderer_;
+    ShaderProgram computeBaselineProgram_;
     int windowWidth_ = 1280;
     int windowHeight_ = 720;
     bool initialized_ = false;
+    bool debugEnabled_ = true;
+    double accumulator_ = 0.0;
+    double fpsTimer_ = 0.0;
+    int framesSinceTitle_ = 0;
+    float fps_ = 0.0f;
+    std::chrono::steady_clock::time_point previousTime_{};
 };

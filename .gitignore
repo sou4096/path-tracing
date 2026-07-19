@@ -10,6 +10,7 @@ x64/
 x86/
 [Bb]in/
 [Oo]bj/
+vcpkg_installed/
 
 # Compiler and linker artifacts
 *.obj
@@ -20,3 +21,5 @@ x86/
 *.tlog
 *.lastbuildstate
 
+# Local run output
+*.log

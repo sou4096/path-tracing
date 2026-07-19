@@ -199,6 +199,7 @@ void RasterRenderer::displayToWindow(int windowWidth, int windowHeight) {
 }
 
 void RasterRenderer::shutdown() {
+    laneTexture_.reset();
     if (fullscreenVao_) glDeleteVertexArrays(1, &fullscreenVao_);
     if (bulletVbo_) glDeleteBuffers(1, &bulletVbo_);
     if (bulletVao_) glDeleteVertexArrays(1, &bulletVao_);

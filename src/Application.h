@@ -28,6 +28,7 @@ private:
     void specialKey(int key, bool pressed);
     void menu(int command);
     void togglePhotoMode();
+    void saveScreenshot();
     void updateWindowTitle();
 
     static void displayCallback();
@@ -50,6 +51,8 @@ private:
     bool debugEnabled_ = true;
     bool photoMode_ = false;
     bool resumeAfterPhoto_ = true;
+    bool screenshotRequested_ = false;
+    unsigned int screenshotCounter_ = 0;
     double accumulator_ = 0.0;
     double fpsTimer_ = 0.0;
     int framesSinceTitle_ = 0;

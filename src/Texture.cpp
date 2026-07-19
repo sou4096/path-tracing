@@ -3,8 +3,11 @@
 #include <iostream>
 #include <vector>
 
-Texture2D::~Texture2D() {
+Texture2D::~Texture2D() { reset(); }
+
+void Texture2D::reset() {
     if (id_) glDeleteTextures(1, &id_);
+    id_ = 0;
 }
 
 bool Texture2D::createProceduralLaneTexture(int size) {

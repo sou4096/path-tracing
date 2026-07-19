@@ -2,10 +2,14 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace {
 constexpr double kFixedStep = 1.0 / 60.0;
@@ -34,35 +38,45 @@ Application& Application::instance() {
 }
 
 int Application::run(int argc, char** argv) {
-    if (!initializeOpenGL(argc, argv) || !validateCapabilities() || !initializeSystems()) {
+    if (!initializeOpenGL(argc, argv)) {
+        std::cerr << "Luminous Loop window creation failed.\n";
+        return EXIT_FAILURE;
+    }
+    initialized_ = true;
+    if (!validateCapabilities() || !initializeSystems()) {
         std::cerr << "Luminous Loop initialization failed. See messages above.\n";
         shutdown();
         return EXIT_FAILURE;
     }
 
-    initialized_ = true;
     previousTime_ = std::chrono::steady_clock::now();
     std::cout << "Luminous Loop ready. Fixed update: 60 Hz, raster resolution: 640x360.\n";
     std::cout << "Controls: WASD/arrows move, Shift precision, Esc pause, right click menu.\n";
+    bool smokeTest = false;
+    bool captureTest = false;
     for (int i = 1; i < argc; ++i) {
-        if (std::string(argv[i]) == "--smoke-test") {
-            for (int frame = 0; frame < 120; ++frame) game_.update(static_cast<float>(kFixedStep));
-            render();
-            togglePhotoMode();
-            render();
-            render();
-            const GLenum error = glGetError();
-            if (error != GL_NO_ERROR) {
-                std::cerr << "[OpenGL] Smoke render failed with error 0x" << std::hex << error << std::dec << '\n';
-                shutdown();
-                return EXIT_FAILURE;
-            }
-            std::cout << "Smoke test completed: bullets=" << game_.bulletManager().activeCount()
-                      << ", score=" << static_cast<int>(game_.score())
-                      << ", path samples=" << pathTracer_.sampleCount() << ".\n";
+        smokeTest = smokeTest || std::string(argv[i]) == "--smoke-test";
+        captureTest = captureTest || std::string(argv[i]) == "--capture-test";
+    }
+    if (smokeTest) {
+        for (int frame = 0; frame < 120; ++frame) game_.update(static_cast<float>(kFixedStep));
+        screenshotRequested_ = captureTest;
+        render();
+        togglePhotoMode();
+        render();
+        screenshotRequested_ = captureTest;
+        render();
+        const GLenum error = glGetError();
+        if (error != GL_NO_ERROR) {
+            std::cerr << "[OpenGL] Smoke render failed with error 0x" << std::hex << error << std::dec << '\n';
             shutdown();
-            return EXIT_SUCCESS;
+            return EXIT_FAILURE;
         }
+        std::cout << "Smoke test completed: bullets=" << game_.bulletManager().activeCount()
+                  << ", score=" << static_cast<int>(game_.score())
+                  << ", path samples=" << pathTracer_.sampleCount() << ".\n";
+        shutdown();
+        return EXIT_SUCCESS;
     }
 
     glutMainLoop();
@@ -161,9 +175,9 @@ void Application::createMenu() {
 }
 
 void Application::shutdown() {
-    if (!initialized_ && !glGetString(GL_VERSION)) return;
-    rasterRenderer_.shutdown();
+    if (!initialized_) return;
     pathTracer_.shutdown();
+    rasterRenderer_.shutdown();
     computeBaselineProgram_.reset();
     initialized_ = false;
 }
@@ -171,6 +185,10 @@ void Application::shutdown() {
 void Application::render() {
     if (photoMode_) pathTracer_.render(windowWidth_, windowHeight_);
     else rasterRenderer_.render(game_, windowWidth_, windowHeight_);
+    if (screenshotRequested_) {
+        saveScreenshot();
+        screenshotRequested_ = false;
+    }
     glutSwapBuffers();
     ++framesSinceTitle_;
 }
@@ -215,8 +233,65 @@ void Application::keyboard(unsigned char key, bool pressed) {
 }
 
 void Application::specialKey(int key, bool pressed) {
+    if (pressed && key == GLUT_KEY_F12) {
+        screenshotRequested_ = true;
+        return;
+    }
     game_.setSpecialKey(key, pressed);
     game_.setPrecisionMode((glutGetModifiers() & GLUT_ACTIVE_SHIFT) != 0);
+}
+
+void Application::saveScreenshot() {
+    namespace fs = std::filesystem;
+    fs::create_directories("screenshots");
+    std::ostringstream path;
+    path << "screenshots/luminous-loop-" << std::setw(3) << std::setfill('0') << screenshotCounter_++ << ".bmp";
+
+    const int rowBytes = windowWidth_ * 4;
+    std::vector<unsigned char> pixels(static_cast<size_t>(rowBytes * windowHeight_));
+    glReadBuffer(GL_BACK);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, windowWidth_, windowHeight_, GL_BGRA, GL_UNSIGNED_BYTE, pixels.data());
+
+#pragma pack(push, 1)
+    struct BitmapFileHeader {
+        std::uint16_t type = 0x4D42;
+        std::uint32_t size = 0;
+        std::uint16_t reserved1 = 0;
+        std::uint16_t reserved2 = 0;
+        std::uint32_t offset = 54;
+    };
+    struct BitmapInfoHeader {
+        std::uint32_t size = 40;
+        std::int32_t width = 0;
+        std::int32_t height = 0;
+        std::uint16_t planes = 1;
+        std::uint16_t bitCount = 32;
+        std::uint32_t compression = 0;
+        std::uint32_t imageSize = 0;
+        std::int32_t xPixelsPerMeter = 2835;
+        std::int32_t yPixelsPerMeter = 2835;
+        std::uint32_t colorsUsed = 0;
+        std::uint32_t importantColors = 0;
+    };
+#pragma pack(pop)
+
+    BitmapFileHeader fileHeader;
+    BitmapInfoHeader infoHeader;
+    infoHeader.width = windowWidth_;
+    infoHeader.height = windowHeight_;
+    infoHeader.imageSize = static_cast<std::uint32_t>(pixels.size());
+    fileHeader.size = fileHeader.offset + infoHeader.imageSize;
+
+    std::ofstream file(path.str(), std::ios::binary);
+    if (!file) {
+        std::cerr << "[Screenshot] Could not create " << path.str() << '\n';
+        return;
+    }
+    file.write(reinterpret_cast<const char*>(&fileHeader), sizeof(fileHeader));
+    file.write(reinterpret_cast<const char*>(&infoHeader), sizeof(infoHeader));
+    file.write(reinterpret_cast<const char*>(pixels.data()), static_cast<std::streamsize>(pixels.size()));
+    std::cout << "[Screenshot] Saved " << path.str() << '\n';
 }
 
 void Application::menu(int command) {
@@ -272,4 +347,4 @@ void Application::keyboardUpCallback(unsigned char key, int, int) { instance().k
 void Application::specialDownCallback(int key, int, int) { instance().specialKey(key, true); }
 void Application::specialUpCallback(int key, int, int) { instance().specialKey(key, false); }
 void Application::menuCallback(int command) { instance().menu(command); }
-void Application::closeCallback() { instance().initialized_ = false; }
+void Application::closeCallback() { instance().shutdown(); }

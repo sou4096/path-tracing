@@ -96,6 +96,10 @@
     <None Include="shaders\bullet.frag" />
     <None Include="shaders\pathtrace.comp" />
     <None Include="vcpkg.json" />
+    <None Include="README.md" />
+    <None Include="AI_USAGE.md" />
+    <None Include="scripts\setup-dependencies.ps1" />
+    <None Include="scripts\build.ps1" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Target Name="CopyRuntimeAssets" AfterTargets="Build">

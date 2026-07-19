@@ -35,5 +35,9 @@
     <None Include="shaders\bullet.frag"><Filter>Shaders</Filter></None>
     <None Include="shaders\pathtrace.comp"><Filter>Shaders</Filter></None>
     <None Include="vcpkg.json" />
+    <None Include="README.md" />
+    <None Include="AI_USAGE.md" />
+    <None Include="scripts\setup-dependencies.ps1" />
+    <None Include="scripts\build.ps1" />
   </ItemGroup>
 </Project>

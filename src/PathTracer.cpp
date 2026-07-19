@@ -131,8 +131,8 @@ bool PathTracer::moveCamera(unsigned char key) {
     Vec3 movement;
     constexpr float step = 0.45f;
     switch (key) {
-    case 'j': case 'J': movement.x = -step; break;
-    case 'l': case 'L': movement.x = step; break;
+    case 'j': case 'J': movement.x = step; break;
+    case 'l': case 'L': movement.x = -step; break;
     case 'i': case 'I': movement.z = step; break;
     case 'k': case 'K': movement.z = -step; break;
     case 'u': case 'U': movement.y = -step; break;

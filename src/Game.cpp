@@ -44,8 +44,10 @@ void Game::update(float deltaTime) {
 
     const float moveSpeed = precisionMode_ ? 2.1f : 4.4f;
     Vec3 direction;
-    if (keys_['a'] || keys_['A'] || specialKeys_[GLUT_KEY_LEFT]) direction.x -= 1.0f;
-    if (keys_['d'] || keys_['D'] || specialKeys_[GLUT_KEY_RIGHT]) direction.x += 1.0f;
+    // The fixed camera looks toward +Z, so screen-left corresponds to world +X.
+    // Map controls in screen space to keep left/right movement intuitive.
+    if (keys_['a'] || keys_['A'] || specialKeys_[GLUT_KEY_LEFT]) direction.x += 1.0f;
+    if (keys_['d'] || keys_['D'] || specialKeys_[GLUT_KEY_RIGHT]) direction.x -= 1.0f;
     if (keys_['w'] || keys_['W'] || specialKeys_[GLUT_KEY_UP]) direction.z += 1.0f;
     if (keys_['s'] || keys_['S'] || specialKeys_[GLUT_KEY_DOWN]) direction.z -= 1.0f;
     if (length(direction) > 0.0f) player_.position += normalize(direction) * (moveSpeed * deltaTime);
